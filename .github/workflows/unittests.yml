@@ -11,7 +11,7 @@ jobs:
         python-version: ["3.12"]
     services:
       rabbitmq:
-        image: rabbitmq
+        image: rabbitmq:4.4.0  # last known-good; :latest moved to 4.4.2 and CI went red
         ports:
           - 5672:5672
           - 5671:5671

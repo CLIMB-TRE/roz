@@ -647,8 +647,11 @@ class Test_S3_matcher(unittest.TestCase):
         )
         channel = connection.channel()
 
-        channel.queue_delete(queue="inbound.s3")
-        channel.queue_delete(queue="inbound.matched")
+        # Varys names queues "<exchange>.<queue_suffix>"; these are durable, so
+        # anything not deleted here leaks its messages into the next test.
+        channel.queue_delete(queue="inbound-s3.s3_matcher")
+        channel.queue_delete(queue="inbound-matched.s3_matcher")
+        channel.queue_delete(queue="inbound-results-mscape-birm.s3_matcher")
 
         del os.environ["UNIT_TESTING"]
 
@@ -846,8 +849,13 @@ class Test_ingest(unittest.TestCase):
 
         del os.environ["UNIT_TESTING"]
 
-        channel.queue_delete(queue="inbound.matched")
-        channel.queue_delete(queue="inbound.to_validate.mscape")
+        # Varys names queues "<exchange>.<queue_suffix>"; these are durable, so
+        # anything not deleted here leaks its messages into the next test.
+        channel.queue_delete(queue="inbound-matched.s3_matcher")
+        channel.queue_delete(queue="inbound-matched.ingest")
+        channel.queue_delete(queue="inbound-to_validate-mscape.ingest")
+        channel.queue_delete(queue="inbound-results-mscape-birm.s3_matcher")
+        channel.queue_delete(queue="restricted-mscape-alert.ingest")
 
         connection.close()
         time.sleep(1)
