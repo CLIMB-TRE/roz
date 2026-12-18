@@ -1749,6 +1749,13 @@ def prepare_published_rerun(
         artifact_metadata), the read URI(s) to run through the pipeline,
         and the updated payload dict
     """
+    # Set before any check can fail: the result handler relies on this flag to
+    # treat a failed rerun as admin-triggered (ack and discard, no site-facing
+    # result). A rerun message carries no `site`, so without it a rejected
+    # rerun falls into the site-submission path, KeyErrors on payload["site"]
+    # and is nacked for redelivery forever.
+    payload["rerun_of_published"] = True
+
     if job_heartbeat is not None:
         job_heartbeat.beat(stage="rerun_record_lookup")
 
@@ -1844,7 +1851,6 @@ def prepare_published_rerun(
 
     payload["onyx_create_status"] = True
     payload["created"] = True
-    payload["rerun_of_published"] = True
     payload.setdefault("test_flag", False)
     payload.setdefault("match_timestamp", time.time_ns())
 

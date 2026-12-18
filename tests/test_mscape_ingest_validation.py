@@ -621,6 +621,26 @@ class TestWorkerPoolHandlerCallback(unittest.TestCase):
         self.assertEqual(result_exchanges, [])
         mock_put_result.assert_not_called()
 
+    @patch("roz_scripts.mscape.mscape_ingest_validation.onyx_get_record")
+    @patch("roz_scripts.mscape.mscape_ingest_validation.put_result_json")
+    def test_callback_rejected_unpublished_rerun_is_discarded_not_redelivered(
+        self, mock_put_result, mock_get_record
+    ):
+        """A rerun message has no `site`; a rerun rejected before its record
+        resolves must still be acked and discarded, not KeyError on site and
+        get nacked for redelivery."""
+        mock_get_record.return_value = (False, published_record(is_published=False))
+        ok, _, alert, _, _, payload = prepare_published_rerun(
+            payload=rerun_payload(), log=MagicMock()
+        )
+        self.assertNotIn("site", payload)
+
+        self.handler.callback((ok, alert, False, payload, self.message))
+
+        self.handler._varys_client.acknowledge_message.assert_called_once_with(self.message)
+        self.handler._varys_client.nack_message.assert_not_called()
+        mock_put_result.assert_not_called()
+
     # --- Failure path: rerun ---
 
     @patch("roz_scripts.mscape.mscape_ingest_validation.put_result_json")
@@ -1143,6 +1163,12 @@ class TestPreparePublishedRerun(unittest.TestCase):
         self.assertFalse(ok)
         self.assertFalse(retryable)
         self.assertTrue(alert)
+        self.assertTrue(payload["rerun_of_published"])
+        self.assertFalse(payload["rerun"])
+        self.assertIn("rerun:not_published", payload["alert_reasons"])
+        self.assertTrue(
+            any("is not published" in e for e in payload["ingest_errors"])
+        )
 
     @patch("roz_scripts.mscape.mscape_ingest_validation.onyx_get_record")
     def test_unrecognised_platform_is_not_retryable(self, mock_get_record):
